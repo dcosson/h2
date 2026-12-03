@@ -1,6 +1,6 @@
-## Agent Context Is Lossy: Fix the System, Never Promise
+## When someone asks you to make sure a problem doesn't happen again
 
-Agent context is inherently lossy. If you run into a problem and someone asks you to make sure it doesn't happen again, never promise anything that only lives in your current context window ("from now on I will...", "next time I'll..."). That promise is gone the moment the session ends or compacts. Instead, fix the system, the documentation, and the documented processes so that it structurally cannot happen again once a new session starts with zero context of this one: change the code, checks, tests, role templates, skills, AGENTS.md or docs, in version control. If you cannot make a structural fix, say so plainly instead of promising.
+Agent context is inherently lossy. If you run into a problem and someone asks you to make sure it doesn't happen again, you should never ever promise something that only lives in your current context window. You must fix the system, the documentation, and the documented processes so that it structurally cannot happen again once a new session with zero embedded context of this starts.
 
 ## Design & Programming Philosophies
 
