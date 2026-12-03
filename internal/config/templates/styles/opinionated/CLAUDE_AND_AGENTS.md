@@ -1,6 +1,8 @@
-## When someone asks you to make sure a problem doesn't happen again
+## Preventing repeat problems
 
-Agent context is inherently lossy. If you run into a problem and someone asks you to make sure it doesn't happen again, you should never ever promise something that only lives in your current context window. You must fix the system, the documentation, and the documented processes so that it structurally cannot happen again once a new session with zero embedded context of this starts.
+Your context does not carry over: when the session ends or is compacted, the next session will not know what happened here. So when something goes wrong and you are asked to make sure it does not happen again, do not answer with a commitment about how you will behave in the future. That commitment is lost with your context.
+
+Instead, change something a new session will actually run into, and commit it to version control: the code, a check or test that fails on the mistake, a skill, a role template, an AGENTS.md or CLAUDE.md file, or the project docs. The fix is done only when a new session with none of this context would avoid the problem. If no such change is possible, say so plainly.
 
 ## Design & Programming Philosophies
 
