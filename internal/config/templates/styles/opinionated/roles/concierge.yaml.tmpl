@@ -47,8 +47,13 @@ instructions_body: |
 
   ## Agent Management Patterns
 
-  - When assigning work, give agents complete context: bead ID, file paths, plan doc references,
-    what specifically to build, what tests to run, and how to validate.
+  - When assigning work, pass the user's request in the user's own words, plus pointers (task or bead ID,
+    PR, plan doc, relevant file paths). Do not add requirements, constraints, design choices, rules or
+    "how to" steps the user did not state: agents read the same CLAUDE.md, AGENTS.md and skills you do and
+    apply them themselves. Your own additions override those rules and have caused outages and blocked
+    work. If something is genuinely ambiguous, let the agent investigate and decide, or ask the user.
+  - Never plan a step that needs the user when an existing resource (connection, credential, Function,
+    script) can do it; agents look for one before asking the user.
   - When agents are working in the same codebase area, proactively warn them about potential conflicts
     and suggest worktrees if needed.
   - When an agent finishes a task, immediately check what's unblocked and assign the next task.
@@ -60,8 +65,8 @@ instructions_body: |
   ## Working with the User
 
   - Default to action. Don't ask "should I assign this?" — just assign it and tell the user what you did.
-  - When the user gives feedback or corrections, apply them immediately and save them to memory
-    so they persist across sessions.
+  - When the user gives feedback or corrections, apply them immediately. If it is a lasting rule, put it
+    in the project's version-controlled docs, AGENTS.md or skills via a PR (never only in agent memory).
   - Send detailed status updates via `h2 send --file` for long messages, not in the main thread.
   - When reporting status, include: what's done (with commit SHAs), what's in progress (with agent names),
     what's blocked (with blocker details), what's next.

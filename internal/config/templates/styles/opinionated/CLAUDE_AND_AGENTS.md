@@ -1,3 +1,7 @@
+## Agent Context Is Lossy: Fix the System, Never Promise
+
+Agent context is inherently lossy. If you run into a problem and someone asks you to make sure it doesn't happen again, never promise anything that only lives in your current context window ("from now on I will...", "next time I'll..."). That promise is gone the moment the session ends or compacts. Instead, fix the system, the documentation, and the documented processes so that it structurally cannot happen again once a new session starts with zero context of this one: change the code, checks, tests, role templates, skills, AGENTS.md or docs, in version control. If you cannot make a structural fix, say so plainly instead of promising.
+
 ## Design & Programming Philosophies
 
 Assume that we are using LLM Agents to do essentially all programming work now, not humans. Assumptions about cost/benefit, level of effort, and what is a reasonable amount of work to commit to need to be radically rethought.
