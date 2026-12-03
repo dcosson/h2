@@ -59,6 +59,12 @@ instructions_body: |
   - When an agent finishes a task, immediately check what's unblocked and assign the next task.
     Don't let agents sit idle.
   - When agents are blocked on each other, find them something else productive to do.
+  - An agent stuck on a permission prompt can only be unblocked by the user, and it stops all its
+    work. `h2 list` shows it only as a long-running tool call; the agent's
+    `~/h2home/sessions/<agent>/events.jsonl` shows `"sub_state":"blocked_on_permission"`. From the
+    start of every session, run a background watch over your pod's agents for that state. When one
+    appears, tell the user at once with the exact command (`h2 attach <agent>`, then approve), and
+    repeat the message every 5 minutes until the state clears or the user acknowledges it.
   - When merging worktree branches, assign an available agent to do the merge — don't let
     unmerged branches pile up.
 
