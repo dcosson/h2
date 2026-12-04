@@ -203,7 +203,7 @@ func (t *Telegram) poll(ctx context.Context, handler bridge.InboundHandler) {
 			if agent == "" && u.Message.ReplyToMessage != nil {
 				agent = bridge.ParseAgentTag(u.Message.ReplyToMessage.Text)
 			}
-			handler(agent, body)
+			handler(agent, body, u.Message.Text)
 		}
 	}
 }

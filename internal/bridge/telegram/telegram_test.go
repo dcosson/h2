@@ -154,7 +154,7 @@ func TestSend_APIError(t *testing.T) {
 func TestStartStop(t *testing.T) {
 	callCount := 0
 	var mu sync.Mutex
-	var received []struct{ agent, body string }
+	var received []struct{ agent, body, raw string }
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/botTOKEN/getUpdates" {
@@ -202,9 +202,9 @@ func TestStartStop(t *testing.T) {
 		BaseURL: srv.URL,
 	}
 
-	handler := func(agent, body string) {
+	handler := func(agent, body, raw string) {
 		mu.Lock()
-		received = append(received, struct{ agent, body string }{agent, body})
+		received = append(received, struct{ agent, body, raw string }{agent, body, raw})
 		mu.Unlock()
 	}
 
@@ -235,6 +235,9 @@ func TestStartStop(t *testing.T) {
 	}
 	if received[0].agent != "running-deer" || received[0].body != "check build" {
 		t.Errorf("msg[0] = %+v, want running-deer/check build", received[0])
+	}
+	if received[0].raw != "running-deer: check build" {
+		t.Errorf("msg[0].raw = %q, want full original text", received[0].raw)
 	}
 	if received[1].agent != "" || received[1].body != "plain message" {
 		t.Errorf("msg[1] = %+v, want /plain message", received[1])
@@ -284,7 +287,7 @@ func TestStartStop_ReplyRouting(t *testing.T) {
 		BaseURL: srv.URL,
 	}
 
-	handler := func(agent, body string) {
+	handler := func(agent, body, raw string) {
 		mu.Lock()
 		received = append(received, struct{ agent, body string }{agent, body})
 		mu.Unlock()
@@ -368,7 +371,7 @@ func TestStartStop_FiltersChatID(t *testing.T) {
 		BaseURL: srv.URL,
 	}
 
-	handler := func(agent, body string) {
+	handler := func(agent, body, raw string) {
 		mu.Lock()
 		received = append(received, body)
 		mu.Unlock()
@@ -451,7 +454,7 @@ func TestPoll_SlashCommand_Intercepted(t *testing.T) {
 		AllowedCommands: []string{"echo"},
 	}
 
-	handler := func(agent, body string) {
+	handler := func(agent, body, raw string) {
 		mu.Lock()
 		handlerCalls = append(handlerCalls, struct{ agent, body string }{agent, body})
 		mu.Unlock()
@@ -535,7 +538,7 @@ func TestPoll_PlainMessage_NotIntercepted(t *testing.T) {
 		AllowedCommands: []string{"h2"},
 	}
 
-	handler := func(agent, body string) {
+	handler := func(agent, body, raw string) {
 		mu.Lock()
 		handlerCalls = append(handlerCalls, struct{ agent, body string }{agent, body})
 		mu.Unlock()
@@ -609,7 +612,7 @@ func TestPoll_SlashCommand_EmptyAllowedList(t *testing.T) {
 		AllowedCommands: nil, // empty
 	}
 
-	handler := func(agent, body string) {
+	handler := func(agent, body, raw string) {
 		mu.Lock()
 		handlerCalls = append(handlerCalls, struct{ agent, body string }{agent, body})
 		mu.Unlock()
@@ -681,7 +684,7 @@ func TestPoll_AgentPrefix_NotIntercepted(t *testing.T) {
 		AllowedCommands: []string{"h2"},
 	}
 
-	handler := func(agent, body string) {
+	handler := func(agent, body, raw string) {
 		mu.Lock()
 		handlerCalls = append(handlerCalls, struct{ agent, body string }{agent, body})
 		mu.Unlock()
@@ -739,7 +742,7 @@ func TestPoll_ExponentialBackoff(t *testing.T) {
 		BaseURL: srv.URL,
 	}
 
-	handler := func(agent, body string) {}
+	handler := func(agent, body, raw string) {}
 
 	if err := tg.Start(context.Background(), handler); err != nil {
 		t.Fatalf("Start: %v", err)
@@ -804,7 +807,7 @@ func TestPoll_BackoffResetsOnSuccess(t *testing.T) {
 		BaseURL: srv.URL,
 	}
 
-	handler := func(agent, body string) {}
+	handler := func(agent, body, raw string) {}
 
 	if err := tg.Start(context.Background(), handler); err != nil {
 		t.Fatalf("Start: %v", err)

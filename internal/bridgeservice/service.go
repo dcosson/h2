@@ -201,13 +201,28 @@ func (s *Service) handleConn(conn net.Conn) {
 }
 
 // handleInbound routes a message from an external platform to an agent.
-func (s *Service) handleInbound(targetAgent, body string) {
+// If targetAgent names no running agent (for example the "http" in a pasted
+// "http://..." URL), the full raw text is routed to the default agent and a
+// notice is sent back to the platform.
+func (s *Service) handleInbound(targetAgent, body, raw string) {
 	log.Printf("bridge: inbound message (target=%q, body=%q)", targetAgent, body)
 	s.mu.Lock()
 	s.messagesReceived++
 	s.lastActivityTime = time.Now()
 	s.mu.Unlock()
 	target := targetAgent
+	if target != "" && !s.agentExists(target) {
+		fallback := s.resolveDefaultTarget()
+		if fallback == "" {
+			log.Printf("bridge: no agent named %q and no default agent available", target)
+			s.replyError(fmt.Sprintf("No agent named %q, and no agents are running, unable to deliver message.", target))
+			return
+		}
+		log.Printf("bridge: no agent named %q, routing full message to %s", target, fallback)
+		s.sendBridgeStatus(context.Background(), fmt.Sprintf("No agent named %q, routing to %s.", target, fallback))
+		target = fallback
+		body = raw
+	}
 	if target == "" {
 		target = s.resolveDefaultTarget()
 	}
@@ -225,6 +240,12 @@ func (s *Service) handleInbound(targetAgent, body string) {
 		s.lastRoutedAgent = target
 		s.mu.Unlock()
 	}
+}
+
+// agentExists reports whether an agent socket with the given name exists.
+func (s *Service) agentExists(name string) bool {
+	_, err := os.Stat(filepath.Join(s.socketDir, socketdir.Format(socketdir.TypeAgent, name)))
+	return err == nil
 }
 
 // replyError sends an error message back to all Sender bridges.

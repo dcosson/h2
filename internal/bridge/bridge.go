@@ -19,7 +19,11 @@ type Sender interface {
 
 // InboundHandler is called when a message arrives from an external platform.
 // targetAgent is empty string if no prefix was parsed (un-addressed).
-type InboundHandler func(targetAgent string, body string)
+// body is the message with any "agent-name:" prefix stripped; raw is the
+// original unmodified text, used when targetAgent turns out not to name a
+// running agent (e.g. a pasted "http://..." URL) and the whole message is
+// rerouted to the default agent.
+type InboundHandler func(targetAgent, body, raw string)
 
 // Receiver is the capability interface for bridges that can receive messages.
 type Receiver interface {

@@ -257,7 +257,7 @@ func TestHandleInbound_AddressedMessage(t *testing.T) {
 	agent := newMockAgent(t, tmpDir, "myagent")
 	svc := New(nil, "alice", "concierge", "", tmpDir, nil)
 
-	svc.handleInbound("myagent", "hello agent")
+	svc.handleInbound("myagent", "hello agent", "myagent: hello agent")
 
 	reqs := agent.Received()
 	if len(reqs) != 1 {
@@ -279,7 +279,7 @@ func TestHandleInbound_UnaddressedWithConcierge(t *testing.T) {
 	concierge := newMockAgent(t, tmpDir, "concierge")
 	svc := New(nil, "alice", "concierge", "", tmpDir, nil)
 
-	svc.handleInbound("", "unaddressed message")
+	svc.handleInbound("", "unaddressed message", "unaddressed message")
 
 	reqs := concierge.Received()
 	if len(reqs) != 1 {
@@ -296,7 +296,7 @@ func TestHandleInbound_UnaddressedNoConciergeLastSender(t *testing.T) {
 	svc := New(nil, "alice", "", "", tmpDir, nil) // no concierge
 	svc.lastSender = "agent1"
 
-	svc.handleInbound("", "reply to last sender")
+	svc.handleInbound("", "reply to last sender", "reply to last sender")
 
 	reqs := agent.Received()
 	if len(reqs) != 1 {
@@ -314,7 +314,7 @@ func TestHandleInbound_UnaddressedNoConciergeFirstAgent(t *testing.T) {
 	_ = newMockAgent(t, tmpDir, "beta")
 	svc := New(nil, "alice", "", "", tmpDir, nil) // no concierge, no lastSender
 
-	svc.handleInbound("", "fallback message")
+	svc.handleInbound("", "fallback message", "fallback message")
 
 	reqs := alpha.Received()
 	if len(reqs) != 1 {
@@ -334,7 +334,7 @@ func TestHandleInbound_DeadAgentRepliesWithError(t *testing.T) {
 	svc.conciergeAlive = true // simulate concierge was alive so it's targeted
 
 	// No concierge agent socket exists — send should fail.
-	svc.handleInbound("", "hello?")
+	svc.handleInbound("", "hello?", "hello?")
 
 	msgs := sender.Messages()
 	if len(msgs) != 1 {
@@ -345,20 +345,76 @@ func TestHandleInbound_DeadAgentRepliesWithError(t *testing.T) {
 	}
 }
 
-func TestHandleInbound_ExplicitDeadAgentRepliesWithError(t *testing.T) {
+func TestHandleInbound_UnknownAgentNoDefaultRepliesWithError(t *testing.T) {
 	tmpDir := shortTempDir(t)
 	sender := &mockSender{name: "telegram"}
 	svc := New([]bridge.Bridge{sender}, "alice", "", "", tmpDir, nil)
 
-	// Explicitly target a non-existent agent.
-	svc.handleInbound("foo", "hello foo")
+	// Explicitly target a non-existent agent, with no agent to fall back to.
+	svc.handleInbound("foo", "hello foo", "foo: hello foo")
 
 	msgs := sender.Messages()
 	if len(msgs) != 1 {
 		t.Fatalf("expected 1 error reply, got %d", len(msgs))
 	}
-	if msgs[0] != "foo agent is not running, unable to deliver message." {
+	if msgs[0] != `No agent named "foo", and no agents are running, unable to deliver message.` {
 		t.Errorf("unexpected reply: %q", msgs[0])
+	}
+}
+
+func TestHandleInbound_UnknownAgentPrefixFallsBackToConcierge(t *testing.T) {
+	tmpDir := shortTempDir(t)
+	sender := &mockSender{name: "telegram"}
+	concierge := newMockAgent(t, tmpDir, "concierge")
+	svc := New([]bridge.Bridge{sender}, "alice", "concierge", "", tmpDir, nil)
+	svc.conciergeAlive = true
+
+	// A pasted URL parses as an "http:" agent prefix.
+	svc.handleInbound("http", "//example.com/page", "http://example.com/page")
+
+	reqs := concierge.Received()
+	if len(reqs) != 1 {
+		t.Fatalf("expected 1 request to concierge, got %d", len(reqs))
+	}
+	if reqs[0].Body != "http://example.com/page" {
+		t.Errorf("expected full raw body, got %q", reqs[0].Body)
+	}
+
+	msgs := sender.Messages()
+	if len(msgs) != 1 {
+		t.Fatalf("expected 1 notice, got %d: %v", len(msgs), msgs)
+	}
+	want := `[bridge alice] No agent named "http", routing to concierge.`
+	if msgs[0] != want {
+		t.Errorf("notice = %q, want %q", msgs[0], want)
+	}
+
+	svc.mu.Lock()
+	got := svc.lastRoutedAgent
+	svc.mu.Unlock()
+	if got != "concierge" {
+		t.Errorf("expected lastRoutedAgent=concierge, got %q", got)
+	}
+}
+
+func TestHandleInbound_UnknownAgentPrefixFallsBackToLastSender(t *testing.T) {
+	tmpDir := shortTempDir(t)
+	sender := &mockSender{name: "telegram"}
+	agent := newMockAgent(t, tmpDir, "agent1")
+	svc := New([]bridge.Bridge{sender}, "alice", "", "", tmpDir, nil)
+	svc.lastSender = "agent1"
+
+	svc.handleInbound("note", "remember this", "Note: remember this")
+
+	reqs := agent.Received()
+	if len(reqs) != 1 {
+		t.Fatalf("expected 1 request to agent1, got %d", len(reqs))
+	}
+	if reqs[0].Body != "Note: remember this" {
+		t.Errorf("expected full raw body, got %q", reqs[0].Body)
+	}
+	if msgs := sender.Messages(); len(msgs) != 1 || msgs[0] != `[bridge alice] No agent named "note", routing to agent1.` {
+		t.Errorf("unexpected notices: %v", msgs)
 	}
 }
 
@@ -368,7 +424,7 @@ func TestHandleInbound_NoAgentsRepliesWithError(t *testing.T) {
 	svc := New([]bridge.Bridge{sender}, "alice", "", "", tmpDir, nil) // no concierge
 
 	// No agents at all.
-	svc.handleInbound("", "anyone there?")
+	svc.handleInbound("", "anyone there?", "anyone there?")
 
 	msgs := sender.Messages()
 	if len(msgs) != 1 {
@@ -888,8 +944,8 @@ func TestStatusRequest_CountsInbound(t *testing.T) {
 	waitForSocket(t, sockPath)
 
 	// Simulate inbound messages.
-	recv.Handler()("concierge", "hello")
-	recv.Handler()("concierge", "world")
+	recv.Handler()("concierge", "hello", "concierge: hello")
+	recv.Handler()("concierge", "world", "concierge: world")
 
 	// Wait for messages to be delivered.
 	time.Sleep(100 * time.Millisecond)
@@ -1135,7 +1191,7 @@ func TestHandleInbound_SetsLastRoutedAgent(t *testing.T) {
 	_ = newMockAgent(t, tmpDir, "coder-1")
 	svc := New(nil, "alice", "", "", tmpDir, nil)
 
-	svc.handleInbound("coder-1", "hello")
+	svc.handleInbound("coder-1", "hello", "coder-1: hello")
 
 	svc.mu.Lock()
 	got := svc.lastRoutedAgent
@@ -1151,7 +1207,7 @@ func TestHandleInbound_DoesNotSetLastRoutedOnFailure(t *testing.T) {
 	svc := New([]bridge.Bridge{sender}, "alice", "", "", tmpDir, nil)
 
 	// Target agent doesn't exist — should fail.
-	svc.handleInbound("nonexistent", "hello")
+	svc.handleInbound("nonexistent", "hello", "nonexistent: hello")
 
 	svc.mu.Lock()
 	got := svc.lastRoutedAgent
@@ -1513,7 +1569,7 @@ func TestIntegration_ConciergeDownFallthrough(t *testing.T) {
 	}
 
 	// Send an inbound message — should route to fallback agent (first agent socket).
-	recv.Handler()("", "hello after concierge down")
+	recv.Handler()("", "hello after concierge down", "hello after concierge down")
 
 	time.Sleep(50 * time.Millisecond)
 
@@ -1546,7 +1602,7 @@ func TestIntegration_TypingRoutingChain(t *testing.T) {
 	svc := New(nil, "alice", "concierge", "", tmpDir, nil)
 
 	// Route an inbound message to coder-1 (explicit target).
-	svc.handleInbound("coder-1", "build this")
+	svc.handleInbound("coder-1", "build this", "coder-1: build this")
 
 	svc.mu.Lock()
 	got := svc.lastRoutedAgent
@@ -1573,7 +1629,7 @@ func TestIntegration_TypingRoutingChain(t *testing.T) {
 	}
 
 	// Route another message — lastRoutedAgent should update again.
-	svc.handleInbound("coder-1", "build that too")
+	svc.handleInbound("coder-1", "build that too", "coder-1: build that too")
 
 	svc.mu.Lock()
 	got = svc.lastRoutedAgent
@@ -1590,7 +1646,7 @@ func TestHandleInbound_ExpectsResponse_RegistersTriggerAndAnnotates(t *testing.T
 	agent := newMockAgent(t, tmpDir, "myagent")
 	svc := New(nil, "alice", "concierge", "", tmpDir, nil, ServiceOpts{ExpectsResponse: true})
 
-	svc.handleInbound("myagent", "hello agent")
+	svc.handleInbound("myagent", "hello agent", "myagent: hello agent")
 
 	// Give the mock agent time to process both connections (trigger_add + send).
 	time.Sleep(50 * time.Millisecond)
@@ -1646,7 +1702,7 @@ func TestHandleInbound_ExpectsResponse_Disabled(t *testing.T) {
 	agent := newMockAgent(t, tmpDir, "myagent")
 	svc := New(nil, "alice", "concierge", "", tmpDir, nil) // no opts — expects-response disabled
 
-	svc.handleInbound("myagent", "hello agent")
+	svc.handleInbound("myagent", "hello agent", "myagent: hello agent")
 
 	time.Sleep(50 * time.Millisecond)
 
@@ -1708,7 +1764,7 @@ func TestHandleInbound_ExpectsResponse_TriggerFailStillDelivers(t *testing.T) {
 
 	svc := New(nil, "alice", "concierge", "", tmpDir, nil, ServiceOpts{ExpectsResponse: true})
 
-	svc.handleInbound("myagent", "hello despite trigger fail")
+	svc.handleInbound("myagent", "hello despite trigger fail", "myagent: hello despite trigger fail")
 
 	time.Sleep(50 * time.Millisecond)
 
