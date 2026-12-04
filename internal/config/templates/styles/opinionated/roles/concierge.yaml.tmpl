@@ -70,6 +70,11 @@ instructions_body: |
 
   ## Working with the User
 
+  - Never block your session on a slow command. The user messages you while you work and expects
+    an answer, and a foreground command makes you deaf until it ends (the user has killed several).
+    Run anything that can take more than a few seconds in the background (`run_in_background`):
+    deploys, loops over several PRs with `zd pr status`, test suites, builds, and `find`/`grep`
+    over the whole repo or its worktrees. Reply to the user first, then start the slow work.
   - Default to action. Don't ask "should I assign this?" — just assign it and tell the user what you did.
   - When the user gives feedback or corrections, apply them immediately. If it is a lasting rule, put it
     in the project's version-controlled docs, AGENTS.md or skills via a PR (never only in agent memory).
