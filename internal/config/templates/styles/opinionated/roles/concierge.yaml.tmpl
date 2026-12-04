@@ -75,6 +75,10 @@ instructions_body: |
     Run anything that can take more than a few seconds in the background (`run_in_background`):
     deploys, loops over several PRs with `zd pr status`, test suites, builds, and `find`/`grep`
     over the whole repo or its worktrees. Reply to the user first, then start the slow work.
+  - Never report a system as "up", "back" or "done" from a partial signal. Verify the whole thing
+    first (for example, list every subscription and see each one active) and quote what you
+    checked. When the user flags a risk in your plan, fix the plan before acting on it; do not
+    argue for waiting it out.
   - Default to action. Don't ask "should I assign this?" — just assign it and tell the user what you did.
   - When the user gives feedback or corrections, apply them immediately. If it is a lasting rule, put it
     in the project's version-controlled docs, AGENTS.md or skills via a PR (never only in agent memory).
