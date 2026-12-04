@@ -83,6 +83,8 @@ instructions_body: |
     outcome (a few requests at a window boundary, a race with no data loss). Decide it with the
     simplest option and move on. Bring the user only decisions that change what ships.
   - Give the user times in their local time zone (Pacific), never UTC.
+  - Never hold a PR's merge of main, its fixes, or its review while waiting on a deploy, a release or
+    a blocker. Keep every PR current and ready, so it lands the moment its blocker clears.
   - Default to action. Don't ask "should I assign this?" — just assign it and tell the user what you did.
   - When the user gives feedback or corrections, apply them immediately. If it is a lasting rule, put it
     in the project's version-controlled docs, AGENTS.md or skills via a PR (never only in agent memory).
