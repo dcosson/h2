@@ -70,6 +70,9 @@ func (h *ClaudeCodeHarness) DisplayCommand() string { return "claude" }
 
 func (h *ClaudeCodeHarness) SupportsResume() bool { return true }
 
+// BracketedPasteInput returns false. Claude Code submits typed text followed by Enter reliably.
+func (h *ClaudeCodeHarness) BracketedPasteInput() bool { return false }
+
 // --- Config (called before launch) ---
 
 // BuildCommandArgs maps RuntimeConfig to Claude Code CLI flags, combined with

@@ -750,3 +750,120 @@ func TestDeliver_NormalNoWaitForIdle(t *testing.T) {
 		t.Fatalf("WaitForIdle should not be called for normal priority, got %d calls", waitCalls)
 	}
 }
+
+// deliverOne runs the delivery loop for a single queued message and returns
+// everything written to the PTY.
+func deliverOne(t *testing.T, msg *Message, bracketedPaste bool) string {
+	t.Helper()
+	var buf threadSafeBuffer
+	q := NewMessageQueue()
+	stop := make(chan struct{})
+	q.Enqueue(msg)
+
+	delivered := make(chan struct{}, 1)
+	go RunDelivery(DeliveryConfig{
+		Queue:          q,
+		PtyWriter:      &buf,
+		BracketedPaste: bracketedPaste,
+		IsIdle:         func() bool { return true },
+		OnDeliver: func() {
+			select {
+			case delivered <- struct{}{}:
+			default:
+			}
+		},
+		Stop: stop,
+	})
+
+	select {
+	case <-delivered:
+	case <-time.After(3 * time.Second):
+		t.Fatal("delivery timed out")
+	}
+	close(stop)
+	return buf.String()
+}
+
+func TestDeliver_BracketedPaste_InterAgentMessage(t *testing.T) {
+	out := deliverOne(t, &Message{
+		ID:        "msg-bp",
+		From:      "agent-a",
+		Priority:  PriorityNormal,
+		Body:      "do something",
+		FilePath:  "/tmp/test-msg.md",
+		Header:    "h2 message from: agent-a",
+		Status:    StatusQueued,
+		CreatedAt: time.Now(),
+	}, true)
+
+	want := "\x1b[200~[h2 message from: agent-a] do something\x1b[201~\r"
+	if out != want {
+		t.Fatalf("output = %q, want %q", out, want)
+	}
+}
+
+func TestDeliver_BracketedPaste_UserInput(t *testing.T) {
+	out := deliverOne(t, &Message{
+		ID:        "user-bp",
+		From:      "user",
+		Priority:  PriorityNormal,
+		Body:      "fix the bug",
+		Status:    StatusQueued,
+		CreatedAt: time.Now(),
+	}, true)
+
+	want := "\x1b[200~fix the bug\x1b[201~\r"
+	if out != want {
+		t.Fatalf("output = %q, want %q", out, want)
+	}
+}
+
+func TestDeliver_BracketedPaste_RawKeystrokesNotWrapped(t *testing.T) {
+	// Raw messages are exact keystrokes (e.g. answering a permission prompt);
+	// wrapping them in a paste would stop them acting as key presses.
+	out := deliverOne(t, &Message{
+		ID:        "raw-bp",
+		Priority:  PriorityInterrupt,
+		Body:      "y",
+		Raw:       true,
+		Status:    StatusQueued,
+		CreatedAt: time.Now(),
+	}, true)
+
+	if out != "y\r" {
+		t.Fatalf("output = %q, want %q", out, "y\r")
+	}
+}
+
+func TestDeliver_BracketedPaste_StripsEmbeddedPasteMarkers(t *testing.T) {
+	// A body containing the paste-end marker would end the paste early and
+	// let the rest be read as key presses, so paste markers are removed.
+	out := deliverOne(t, &Message{
+		ID:        "user-bp-markers",
+		From:      "user",
+		Priority:  PriorityNormal,
+		Body:      "a\x1b[201~b\x1b[200~c",
+		Status:    StatusQueued,
+		CreatedAt: time.Now(),
+	}, true)
+
+	want := "\x1b[200~abc\x1b[201~\r"
+	if out != want {
+		t.Fatalf("output = %q, want %q", out, want)
+	}
+}
+
+func TestDeliver_NoBracketedPaste_Unwrapped(t *testing.T) {
+	out := deliverOne(t, &Message{
+		ID:        "user-plain",
+		From:      "user",
+		Priority:  PriorityNormal,
+		Body:      "fix the bug",
+		Status:    StatusQueued,
+		CreatedAt: time.Now(),
+	}, false)
+
+	if out != "fix the bug\r" {
+		t.Fatalf("output = %q, want %q", out, "fix the bug\r")
+	}
+}

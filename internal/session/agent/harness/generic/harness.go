@@ -46,6 +46,10 @@ func (g *GenericHarness) DisplayCommand() string { return g.rc.Command }
 
 func (g *GenericHarness) SupportsResume() bool { return false }
 
+// BracketedPasteInput returns false. An arbitrary command may not understand bracketed paste, and would
+// receive the markers as literal input.
+func (g *GenericHarness) BracketedPasteInput() bool { return false }
+
 // --- Config (no-ops for generic) ---
 
 func (g *GenericHarness) BuildCommandArgs(prependArgs, extraArgs []string) []string {

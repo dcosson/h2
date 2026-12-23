@@ -79,6 +79,13 @@ type Harness interface {
 	// Resume support.
 	SupportsResume() bool // whether this harness supports --resume
 
+	// Input delivery.
+	// BracketedPasteInput reports whether delivered message text must be wrapped
+	// in bracketed-paste markers (ESC[200~ ... ESC[201~) before the submitting
+	// Enter. A TUI with a paste-burst heuristic otherwise reads a fast stream of
+	// typed characters as a paste and turns the trailing Enter into a newline.
+	BracketedPasteInput() bool
+
 	// Runtime (called after child process starts)
 	Start(ctx context.Context, events chan<- monitor.AgentEvent) error
 	HandleHookEvent(eventName string, payload json.RawMessage) bool
@@ -115,8 +122,9 @@ type LaunchConfig struct {
 // interface, and session/message.deliver would route through the harness's InputSender
 // instead of PtyWriter. Two things must be reconciled when that happens, because
 // today's deliver() is TUI-shaped and can't be swapped byte-for-byte:
-//   - Orchestration: deliver() types text then writes '\r' after a ~50ms UI-settle
-//     delay and inlines-vs-file-references by body length. An API sendMessage is one
+//   - Orchestration: deliver() types text (as a bracketed paste when the harness's
+//     BracketedPasteInput says so) then writes '\r' after a ~50ms UI-settle delay,
+//     and inlines-vs-file-references by body length. An API sendMessage is one
 //     atomic call with none of that, so those per-transport mechanics belong behind
 //     SendInput rather than in the shared delivery loop.
 //   - Interrupt: the live interrupt is TWO parts — raw 0x03 to the PTY AND

@@ -87,6 +87,12 @@ func (h *CodexHarness) DisplayCommand() string { return "codex" }
 
 func (h *CodexHarness) SupportsResume() bool { return true }
 
+// BracketedPasteInput returns true. Codex's TUI paste-burst heuristic turns an Enter that follows a fast
+// burst of typed characters into a newline, so the message is never submitted.
+// A bracketed paste is unambiguous: Codex inserts it as one paste and the
+// following Enter submits.
+func (h *CodexHarness) BracketedPasteInput() bool { return true }
+
 // --- Config (called before launch) ---
 
 // BuildCommandArgs maps RuntimeConfig to Codex CLI flags, combined with

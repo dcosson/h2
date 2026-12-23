@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -29,6 +30,7 @@ type DeliveryConfig struct {
 	Queue           *MessageQueue
 	AgentName       string
 	PtyWriter       io.Writer       // writes to the child PTY
+	BracketedPaste  bool            // wrap non-raw message text in bracketed-paste markers (see harness.BracketedPasteInput)
 	IsIdle          IdleFunc        // checks if child is idle
 	IsMidTurn       IdleFunc        // checks if child is mid-turn (has work a Ctrl+C would interrupt)
 	IsBlocked       IsBlockedFunc   // checks if agent is blocked (nil = never blocked)
@@ -134,6 +136,20 @@ const maxInlineBodyLen = 300
 // Var so tests can override it.
 var interruptWaitTimeout = 5 * time.Second
 
+const (
+	pasteStart = "\x1b[200~"
+	pasteEnd   = "\x1b[201~"
+)
+
+// bracketedPaste wraps text in bracketed-paste markers. Markers already in
+// the text are removed: an embedded paste-end would end the paste early and
+// let the rest of the text be read as key presses.
+func bracketedPaste(text string) string {
+	text = strings.ReplaceAll(text, pasteStart, "")
+	text = strings.ReplaceAll(text, pasteEnd, "")
+	return pasteStart + text + pasteEnd
+}
+
 func deliver(cfg DeliveryConfig, msg *Message) {
 	if msg.Priority == PriorityInterrupt && !msg.Raw && cfg.IsMidTurn != nil && cfg.IsMidTurn() {
 		// Only interrupt a turn that is actually running. Ctrl+C terminates some
@@ -155,19 +171,22 @@ func deliver(cfg DeliveryConfig, msg *Message) {
 		}
 	}
 
+	var text string
 	if msg.FilePath == "" {
-		// Raw user input — send body directly.
-		cfg.PtyWriter.Write([]byte(msg.Body))
-	} else {
+		// User input or raw keystrokes — send body directly.
+		text = msg.Body
+	} else if len(msg.Body) <= maxInlineBodyLen {
 		// Structured message — inline short messages, reference long ones.
-		var line string
-		if len(msg.Body) <= maxInlineBodyLen {
-			line = fmt.Sprintf("[%s] %s", msg.Header, msg.Body)
-		} else {
-			line = fmt.Sprintf("[%s] Read %s", msg.Header, msg.FilePath)
-		}
-		cfg.PtyWriter.Write([]byte(line))
+		text = fmt.Sprintf("[%s] %s", msg.Header, msg.Body)
+	} else {
+		text = fmt.Sprintf("[%s] Read %s", msg.Header, msg.FilePath)
 	}
+	if cfg.BracketedPaste && !msg.Raw {
+		// Raw messages are exact keystrokes (e.g. a permission-prompt answer) and
+		// must stay key presses, so only message text is sent as a paste.
+		text = bracketedPaste(text)
+	}
+	cfg.PtyWriter.Write([]byte(text))
 	// Delay before sending Enter so the child's UI framework can process
 	// the typed text before the submit (same pattern as user Enter).
 	time.Sleep(50 * time.Millisecond)

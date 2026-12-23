@@ -30,6 +30,13 @@ func TestName(t *testing.T) {
 	}
 }
 
+func TestBracketedPasteInput(t *testing.T) {
+	g := New(&config.RuntimeConfig{HarnessType: "generic", Command: "bash", AgentName: "test", CWD: "/tmp", StartedAt: "2024-01-01T00:00:00Z"})
+	if got := g.BracketedPasteInput(); got != false {
+		t.Errorf("BracketedPasteInput() = %v, want %v", got, false)
+	}
+}
+
 func TestCommand(t *testing.T) {
 	g := New(&config.RuntimeConfig{HarnessType: "generic", Command: "bash", AgentName: "test", CWD: "/tmp", StartedAt: "2024-01-01T00:00:00Z"})
 	if g.Command() != "bash" {

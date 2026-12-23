@@ -880,9 +880,10 @@ func (s *Session) SubmitInput(text string, priority message.Priority) {
 // StartServices launches the delivery goroutine. Blocks until Stop is called.
 func (s *Session) StartServices() {
 	message.RunDelivery(message.DeliveryConfig{
-		Queue:     s.Queue,
-		AgentName: s.RC.AgentName,
-		PtyWriter: s.PtyWriter(),
+		Queue:          s.Queue,
+		AgentName:      s.RC.AgentName,
+		PtyWriter:      s.PtyWriter(),
+		BracketedPaste: s.harness.BracketedPasteInput(),
 		IsIdle: func() bool {
 			st, _ := s.State()
 			return st == monitor.StateIdle
